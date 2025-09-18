@@ -1,20 +1,31 @@
+// server.js - Versión corregida sin errores
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const { Pool } = require("pg");
 
 const app = express();
-const PORT = 4000;
-
-app.use(cors());
-app.use(express.json());
+const PORT = process.env.PORT || 4000;
 
 // Configuración de PostgreSQL
 const pool = new Pool({
   user: "postgres",
   host: "localhost",
-  database: "incidencias_db",
+  database: "incidencias_db", 
   password: "12345",
   port: 5432,
+});
+
+// Middlewares globales
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Middleware de logging
+app.use((req, res, next) => {
+  const timestamp = new Date().toISOString();
+  console.log(`[${timestamp}] ${req.method} ${req.url}`);
+  next();
 });
 
 // Importar y usar las rutas
@@ -24,16 +35,41 @@ const incidenciasRoutes = require("./routes/incidencias");
 app.use("/api/usuarios", usuariosRoutes);
 app.use("/api/incidencias", incidenciasRoutes);
 
-// Ruta de prueba
+// Ruta de bienvenida
 app.get("/", (req, res) => {
   res.json({ 
-    message: "🚀 Servidor del Sistema de Incidencias funcionando correctamente",
+    success: true,
+    message: "🚀 Sistema de Incidencias funcionando correctamente",
+    version: "1.0.0",
     timestamp: new Date().toISOString(),
     endpoints: {
-      usuarios: "/api/usuarios",
-      incidencias: "/api/incidencias",
-      test: "/db-test"
+      usuarios: {
+        login: "POST /api/usuarios/login",
+        register: "POST /api/usuarios/register", 
+        list: "GET /api/usuarios",
+        profile: "GET /api/usuarios/:id"
+      },
+      incidencias: {
+        create: "POST /api/incidencias",
+        list: "GET /api/incidencias",
+        detail: "GET /api/incidencias/:id"
+      },
+      system: {
+        health: "GET /health",
+        dbTest: "GET /db-test"
+      }
     }
+  });
+});
+
+// Ruta de salud del sistema
+app.get("/health", (req, res) => {
+  res.json({
+    success: true,
+    status: "healthy",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    memory: process.memoryUsage()
   });
 });
 
@@ -52,13 +88,14 @@ app.get("/db-test", async (req, res) => {
     
     res.json({ 
       success: true, 
-      mensaje: "Conexión a base de datos exitosa",
+      mensaje: "✅ Conexión a base de datos exitosa",
       tiempo_actual: result.rows[0].tiempo_actual,
-      tablas_disponibles: tables.rows.map(t => t.table_name)
+      tablas_disponibles: tables.rows.map(t => t.table_name),
+      total_tablas: tables.rows.length
     });
     
   } catch (err) {
-    console.error("Error de conexión a la base de datos:", err);
+    console.error("❌ Error de conexión a la base de datos:", err);
     res.status(500).json({ 
       success: false, 
       error: err.message,
@@ -67,32 +104,72 @@ app.get("/db-test", async (req, res) => {
   }
 });
 
-// Manejo de errores globales
-app.use((err, req, res, next) => {
-  console.error("Error no manejado:", err);
-  res.status(500).json({
+// ✅ MANEJO DE RUTAS NO ENCONTRADAS (CORREGIDO)
+app.all('/*path', (req, res) => {
+  res.status(404).json({
     success: false,
-    message: "Error interno del servidor",
-    error: process.env.NODE_ENV === 'development' ? err.message : 'Algo salió mal'
+    message: 'Endpoint no encontrado',
+    requested_url: req.originalUrl,
+    method: req.method,
+    available_endpoints: [
+      'GET /',
+      'GET /health',
+      'GET /db-test',
+      'POST /api/usuarios/login',
+      'GET /api/usuarios',
+      'GET /api/incidencias'
+    ]
   });
 });
 
-// Middlewares
-app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
-  next();
+
+// Manejo de errores globales
+app.use((err, req, res, next) => {
+  console.error("💥 Error no manejado:", err.message);
+  
+  res.status(err.status || 500).json({
+    success: false,
+    message: "Error interno del servidor", 
+    error_id: Date.now(),
+    ...(process.env.NODE_ENV === 'development' && {
+      error_details: err.message,
+      stack: err.stack
+    })
+  });
+});
+
+// Manejo de cierre graceful
+process.on('SIGTERM', () => {
+  console.log('🛑 Cerrando servidor...');
+  pool.end(() => {
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  console.log('🛑 Cerrando servidor...');
+  pool.end(() => {
+    process.exit(0);
+  });
 });
 
 // Iniciar servidor
 app.listen(PORT, () => {
-  console.log(`🌟 Servidor corriendo en http://localhost:${PORT}`);
-  console.log(`📋 Documentación de rutas:`);
-  console.log(`   POST /api/usuarios/register - Registrar usuario`);
-  console.log(`   POST /api/usuarios/login - Login usuario`);
-  console.log(`   GET  /api/usuarios - Ver todos los usuarios`);
-  console.log(`   POST /api/incidencias - Crear incidencia`);
-  console.log(`   GET  /api/incidencias - Ver todas las incidencias`);
-  console.log(`   GET  /db-test - Probar conexión DB`);
+  console.log('\n🎉 ================================');
+  console.log(`🚀 Servidor iniciado en puerto ${PORT}`);
+  console.log(`🌐 URL: http://localhost:${PORT}`);
+  console.log('🎉 ================================\n');
+  
+  console.log('📋 Endpoints disponibles:');
+  console.log('   🏠 GET  /              - Info del sistema');
+  console.log('   ❤️  GET  /health        - Estado del servidor');
+  console.log('   🔧 GET  /db-test       - Probar base de datos'); 
+  console.log('   👤 POST /api/usuarios/login - Iniciar sesión');
+  console.log('   👥 GET  /api/usuarios  - Listar usuarios');
+  console.log('   📝 GET  /api/incidencias - Listar incidencias\n');
+  
+  console.log('💡 Visita http://localhost:4000 para ver la info del sistema');
+  console.log('💡 Visita http://localhost:4000/db-test para probar la BD\n');
 });
 
 module.exports = app;
