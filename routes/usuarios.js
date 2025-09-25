@@ -175,4 +175,71 @@ router.get("/:nomina", async (req, res) => {
   }
 });
 
+// 📌 5. Actualizar usuario
+router.put("/:nomina", async (req, res) => {
+  const { nomina } = req.params;
+  const { nombre, correo, rol } = req.body;
+
+  try {
+    const query = `
+      UPDATE usuarios 
+      SET nombre = $1, correo = $2, rol = $3
+      WHERE nomina = $4 
+      RETURNING nomina, nombre, correo, rol, creado_en`;
+    
+    const result = await pool.query(query, [nombre, correo, rol, nomina]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ 
+        success: false, 
+        message: "Usuario no encontrado" 
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Usuario actualizado exitosamente",
+      usuario: result.rows[0]
+    });
+  } catch (err) {
+    console.error("Error al actualizar usuario:", err);
+    res.status(500).json({
+      success: false,
+      message: "Error interno del servidor",
+      error: err.message
+    });
+  }
+});
+
+// 📌 6. Eliminar usuario
+router.delete("/:nomina", async (req, res) => {
+  const { nomina } = req.params;
+
+  try {
+    const result = await pool.query(
+      "DELETE FROM usuarios WHERE nomina = $1 RETURNING nomina",
+      [nomina]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Usuario no encontrado"
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Usuario eliminado exitosamente"
+    });
+  } catch (err) {
+    console.error("Error al eliminar usuario:", err);
+    res.status(500).json({
+      success: false,
+      message: "Error interno del servidor",
+      error: err.message
+    });
+  }
+});
+
 module.exports = router;

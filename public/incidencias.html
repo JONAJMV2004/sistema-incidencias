@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reportar Incidencia</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="navbar">
+            <span id="userName"></span>
+            <button onclick="logout()" class="btn-logout">Cerrar Sesión</button>
+        </nav>
+        
+        <main>
+            <h2>Reportar Nueva Incidencia</h2>
+            <form id="incidenciaForm" class="incidencia-form">
+                <div class="form-group">
+                    <label for="descripcion">Descripción del Problema:</label>
+                    <textarea id="descripcion" name="descripcion" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="prioridad">Prioridad:</label>
+                    <select id="prioridad" name="prioridad" required>
+                        <option value="baja">Baja</option>
+                        <option value="media">Media</option>
+                        <option value="alta">Alta</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn-primary">Enviar Incidencia</button>
+            </form>
+
+            <div class="mis-incidencias">
+                <h3>Mis Incidencias</h3>
+                <div id="incidenciasList"></div>
+            </div>
+        </main>
+    </div>
+    <script src="/js/incidencias.js"></script>
+</body>
+</html>

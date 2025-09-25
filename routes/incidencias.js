@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { Pool } = require("pg");
+const PDFDocument = require('pdfkit');
+const fs = require('fs');
 
 // Config DB
 const pool = new Pool({
@@ -294,6 +296,64 @@ router.get("/stats/general", async (req, res) => {
       success: false, 
       message: "Error interno del servidor",
       error: err.message 
+    });
+  }
+});
+
+// 📌 8. Generar reporte mensual PDF
+router.get("/reportes/mensual/:mes/:año", async (req, res) => {
+  const { mes, año } = req.params;
+
+  try {
+    // Obtener calificaciones del mes
+    const query = `
+      SELECT 
+        i.*,
+        u.nombre as usuario_nombre,
+        u.correo as usuario_correo
+      FROM incidencias i
+      JOIN usuarios u ON i.usuario_nomina = u.nomina
+      WHERE 
+        EXTRACT(MONTH FROM i.fecha_inicio) = $1 
+        AND EXTRACT(YEAR FROM i.fecha_inicio) = $2
+        AND i.calificacion IS NOT NULL`;
+
+    const result = await pool.query(query, [mes, año]);
+
+    // Crear PDF
+    const doc = new PDFDocument();
+    const filename = `reporte-${mes}-${año}.pdf`;
+    
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
+    
+    doc.pipe(res);
+
+    // Contenido del PDF
+    doc.fontSize(16).text(`Reporte de Calificaciones - ${mes}/${año}`);
+    
+    let totalCalificacion = 0;
+    result.rows.forEach((incidencia, index) => {
+      totalCalificacion += incidencia.calificacion;
+      doc.fontSize(12).text(`
+        Incidencia #${incidencia.id}
+        Usuario: ${incidencia.usuario_nombre}
+        Calificación: ${incidencia.calificacion}
+        Comentario: ${incidencia.comentario_servicio || 'Sin comentario'}
+      `);
+    });
+
+    const promedio = totalCalificacion / result.rows.length;
+    doc.fontSize(14).text(`Calificación Promedio: ${promedio.toFixed(2)}`);
+
+    doc.end();
+
+  } catch (err) {
+    console.error("Error al generar reporte:", err);
+    res.status(500).json({
+      success: false,
+      message: "Error interno del servidor",
+      error: err.message
     });
   }
 });

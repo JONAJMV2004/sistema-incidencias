@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <div class="admin-container">
+        <nav class="admin-nav">
+            <h2>Panel de Administración</h2>
+            <div class="nav-links">
+                <button onclick="showSection('usuarios')">Gestión de Usuarios</button>
+                <button onclick="showSection('incidencias')">Incidencias</button>
+                <button onclick="showSection('reportes')">Reportes</button>
+                <button onclick="logout()" class="btn-logout">Cerrar Sesión</button>
+            </div>
+        </nav>
+
+        <main class="admin-content">
+            <!-- Sección Usuarios -->
+            <section id="usuarios" class="section">
+                <h3>Gestión de Usuarios</h3>
+                <button onclick="showUserForm()" class="btn-primary">Nuevo Usuario</button>
+                <div id="usersList" class="users-grid"></div>
+            </section>
+
+            <!-- Sección Incidencias -->
+            <section id="incidencias" class="section hidden">
+                <h3>Incidencias Activas</h3>
+                <div id="incidenciasList" class="incidents-grid"></div>
+            </section>
+
+            <!-- Sección Reportes -->
+            <section id="reportes" class="section hidden">
+                <h3>Reportes</h3>
+                <div class="report-controls">
+                    <select id="reportMonth">
+                        <option value="1">Enero</option>
+                        <!-- ... otros meses ... -->
+                        <option value="12">Diciembre</option>
+                    </select>
+                    <input type="number" id="reportYear" value="2025">
+                    <button onclick="generateReport()" class="btn-primary">Generar Reporte</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal para Usuario -->
+    <div id="userModal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="modalTitle">Nuevo Usuario</h3>
+            <form id="userForm">
+                <input type="hidden" id="userId">
+                <div class="form-group">
+                    <label for="nomina">Nómina:</label>
+                    <input type="text" id="nomina" required>
+                </div>
+                <div class="form-group">
+                    <label for="nombre">Nombre:</label>
+                    <input type="text" id="nombre" required>
+                </div>
+                <div class="form-group">
+                    <label for="correo">Correo:</label>
+                    <input type="email" id="correo" required>
+                </div>
+                <div class="form-group">
+                    <label for="rol">Rol:</label>
+                    <select id="rol" required>
+                        <option value="usuario">Usuario</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="password">Contraseña:</label>
+                    <input type="password" id="password">
+                </div>
+                <div class="modal-buttons">
+                    <button type="submit" class="btn-primary">Guardar</button>
+                    <button type="button" onclick="closeModal()" class="btn-secondary">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/admin.js"></script>
+</body>
+</html>
