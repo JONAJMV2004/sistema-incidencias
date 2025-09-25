@@ -84,3 +84,50 @@ async function loadDashboardStats() {
         console.error('Error cargando estadísticas:', error);
     }
 }
+
+async function generateReport() {
+    try {
+        const mes = document.getElementById('reportMonth').value;
+        const año = document.getElementById('reportYear').value;
+        
+        const response = await fetch(`/api/reportes/mensual/${mes}/${año}`);
+        
+        if (!response.ok) {
+            throw new Error('Error al generar el reporte');
+        }
+
+        // Convertir la respuesta a blob
+        const blob = await response.blob();
+        
+        // Crear URL y descargar
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = `reporte-${mes}-${año}.pdf`;
+        
+        document.body.appendChild(a);
+        a.click();
+        
+        // Limpieza
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error al generar el reporte');
+    }
+}
+
+async function testConnection() {
+    try {
+        const response = await fetch('/api/reportes/test');
+        const data = await response.json();
+        console.log('Test response:', data);
+    } catch (error) {
+        console.error('Connection error:', error);
+    }
+}
+
+// Call this function to test
+testConnection();

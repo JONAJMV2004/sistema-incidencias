@@ -3,37 +3,23 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const { Pool } = require("pg");
-const usuariosRoutes = require('./routes/usuarios');
-const incidenciasRoutes = require('./routes/incidencias');
+const reportesRoutes = require('./routes/reportes');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Configuración de PostgreSQL
-const pool = new Pool({
-  user: "postgres",
-  host: "localhost",
-  database: "incidencias_db", 
-  password: "12345",
-  port: 5432,
-});
-
-// Middlewares globales
+// Middleware
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
 app.use(express.static('public'));
 
-// Middleware de logging
-app.use((req, res, next) => {
-  const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] ${req.method} ${req.url}`);
-  next();
-});
+// Rutas
+app.use('/api/reportes', reportesRoutes);
 
-// Importar y usar las rutas
-app.use("/api/usuarios", usuariosRoutes);
-app.use("/api/incidencias", incidenciasRoutes);
+// Ruta de prueba
+app.get('/test', (req, res) => {
+    res.json({ message: 'Server is running' });
+});
 
 // Ruta de bienvenida
 app.get("/", (req, res) => {
@@ -53,6 +39,11 @@ app.get("/", (req, res) => {
         create: "POST /api/incidencias",
         list: "GET /api/incidencias",
         detail: "GET /api/incidencias/:id"
+      },
+      reportes: {
+        create: "POST /api/reportes",
+        list: "GET /api/reportes",
+        detail: "GET /api/reportes/:id"
       },
       system: {
         health: "GET /health",
@@ -155,21 +146,5 @@ process.on('SIGINT', () => {
 
 // Iniciar servidor
 app.listen(PORT, () => {
-  console.log('\n🎉 ================================');
-  console.log(`🚀 Servidor iniciado en puerto ${PORT}`);
-  console.log(`🌐 URL: http://localhost:${PORT}`);
-  console.log('🎉 ================================\n');
-  
-  console.log('📋 Endpoints disponibles:');
-  console.log('   🏠 GET  /              - Info del sistema');
-  console.log('   ❤️  GET  /health        - Estado del servidor');
-  console.log('   🔧 GET  /db-test       - Probar base de datos'); 
-  console.log('   👤 POST /api/usuarios/login - Iniciar sesión');
-  console.log('   👥 GET  /api/usuarios  - Listar usuarios');
-  console.log('   📝 GET  /api/incidencias - Listar incidencias\n');
-  
-  console.log('💡 Visita http://localhost:4000 para ver la info del sistema');
-  console.log('💡 Visita http://localhost:4000/db-test para probar la BD\n');
+    console.log(`Servidor corriendo en puerto ${PORT}`);
 });
-
-module.exports = app;
