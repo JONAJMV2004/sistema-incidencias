@@ -1,12 +1,9 @@
-// Verificar autenticación de admin
-function checkAdminAuth() {
-    const token = localStorage.getItem('token');
+// Verificar autenticación
+function checkAuth() {
     const user = JSON.parse(localStorage.getItem('user'));
-    
-    if (!token || user.rol !== 'admin') {
+    if (!user || user.rol !== 'admin') {
         window.location.href = '/index.html';
     }
-    return token;
 }
 
 // Mostrar sección específica
@@ -16,17 +13,24 @@ function showSection(sectionId) {
     });
     document.getElementById(sectionId).classList.remove('hidden');
     
+    // Actualizar botones activos
+    document.querySelectorAll('.nav-buttons button').forEach(button => {
+        button.classList.remove('active');
+    });
+    document.querySelector(`button[onclick="showSection('${sectionId}')"]`).classList.add('active');
+    
+    // Cargar datos según la sección
+    if (sectionId === 'dashboard') loadDashboardStats();
     if (sectionId === 'usuarios') loadUsers();
     if (sectionId === 'incidencias') loadIncidencias();
 }
 
 // Cargar usuarios
 async function loadUsers() {
-    const token = checkAdminAuth();
     try {
         const response = await fetch('/api/usuarios', {
             headers: {
-                'Authorization': `Bearer ${token}`
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
             }
         });
         const users = await response.json();
@@ -35,10 +39,9 @@ async function loadUsers() {
             <div class="user-card">
                 <h4>${user.nombre}</h4>
                 <p>Nómina: ${user.nomina}</p>
-                <p>Correo: ${user.correo}</p>
                 <p>Rol: ${user.rol}</p>
-                <button onclick="editUser('${user.nomina}')" class="btn-primary">Editar</button>
-                <button onclick="deleteUser('${user.nomina}')" class="btn-secondary">Eliminar</button>
+                <button onclick="editUser('${user.nomina}')">Editar</button>
+                <button onclick="deleteUser('${user.nomina}')">Eliminar</button>
             </div>
         `).join('');
     } catch (error) {
@@ -46,95 +49,38 @@ async function loadUsers() {
     }
 }
 
-// Mostrar modal de usuario
-function showUserForm(nomina = null) {
-    const modal = document.getElementById('userModal');
-    const form = document.getElementById('userForm');
-    modal.classList.remove('hidden');
-    
-    if (nomina) {
-        document.getElementById('modalTitle').textContent = 'Editar Usuario';
-        // Cargar datos del usuario
-        loadUserData(nomina);
-    } else {
-        document.getElementById('modalTitle').textContent = 'Nuevo Usuario';
-        form.reset();
-    }
-}
-
-// Cerrar modal
-function closeModal() {
-    document.getElementById('userModal').classList.add('hidden');
-}
-
-// Manejar formulario de usuario
-document.getElementById('userForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const token = checkAdminAuth();
-    const nomina = document.getElementById('nomina').value;
-    
-    const userData = {
-        nomina: nomina,
-        nombre: document.getElementById('nombre').value,
-        correo: document.getElementById('correo').value,
-        rol: document.getElementById('rol').value,
-        contraseña: document.getElementById('password').value
-    };
-
-    try {
-        const method = document.getElementById('userId').value ? 'PUT' : 'POST';
-        const url = method === 'PUT' ? 
-            `/api/usuarios/${nomina}` : 
-            '/api/usuarios/register';
-
-        const response = await fetch(url, {
-            method: method,
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify(userData)
-        });
-
-        if (response.ok) {
-            closeModal();
-            loadUsers();
-        }
-    } catch (error) {
-        console.error('Error:', error);
-    }
-});
-
-// Generar reporte
-async function generateReport() {
-    const token = checkAdminAuth();
-    const mes = document.getElementById('reportMonth').value;
-    const año = document.getElementById('reportYear').value;
-
-    try {
-        const response = await fetch(`/api/incidencias/reportes/mensual/${mes}/${año}`, {
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
-        });
-        
-        if (response.ok) {
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `reporte-${mes}-${año}.pdf`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-        }
-    } catch (error) {
-        console.error('Error:', error);
-    }
+// Cerrar sesión
+function logout() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    window.location.href = '/index.html';
 }
 
 // Inicializar
 document.addEventListener('DOMContentLoaded', () => {
-    checkAdminAuth();
-    showSection('usuarios');
+    checkAuth();
+    showSection('dashboard'); // Asegura que el dashboard sea la vista inicial
+    loadDashboardStats();
 });
+
+async function loadDashboardStats() {
+    try {
+        const user = JSON.parse(localStorage.getItem('user'));
+        document.getElementById('welcomeMessage').textContent = `Bienvenido, ${user.nombre}`;
+        
+        // Aquí puedes agregar la lógica para cargar las estadísticas
+        // Por ahora usaremos datos de ejemplo
+        document.getElementById('pendingIncidents').textContent = '5';
+        document.getElementById('inProgressIncidents').textContent = '3';
+        document.getElementById('resolvedIncidents').textContent = '10';
+        
+        // Cargar actividad reciente
+        document.getElementById('recentActivity').innerHTML = `
+            <div class="activity-item">
+                <p>Últimas incidencias reportadas aparecerán aquí</p>
+            </div>
+        `;
+    } catch (error) {
+        console.error('Error cargando estadísticas:', error);
+    }
+}

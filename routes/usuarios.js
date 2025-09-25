@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { Pool } = require("pg");
 const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 
 // Config DB
 const pool = new Pool({
@@ -69,56 +70,73 @@ router.post("/register", async (req, res) => {
 
 // 📌 2. Login usuario
 router.post("/login", async (req, res) => {
-  const { nomina, contraseña } = req.body;
+    console.log('Datos recibidos:', req.body);
+    const { nomina, password } = req.body;
 
-  try {
-    // Validar datos requeridos
-    if (!nomina || !contraseña) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Nómina y contraseña son requeridos" 
-      });
+    // Validación de campos
+    if (!nomina || !password) {
+        return res.status(400).json({
+            success: false,
+            message: 'Nómina y contraseña son requeridos'
+        });
     }
 
-    const result = await pool.query(
-      "SELECT * FROM usuarios WHERE nomina = $1",
-      [nomina]
-    );
+    try {
+        const result = await pool.query(
+            'SELECT * FROM usuarios WHERE nomina = $1',
+            [nomina]
+        );
 
-    if (result.rows.length === 0) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Usuario no encontrado" 
-      });
+        console.log('Usuario encontrado:', result.rows[0] ? 'Sí' : 'No');
+
+        if (result.rows.length === 0) {
+            console.log('Usuario no encontrado');
+            return res.status(401).json({
+                success: false,
+                message: 'Usuario no encontrado'
+            });
+        }
+
+        const user = result.rows[0];
+        
+        // Verificar contraseña
+        const validPassword = await bcrypt.compare(password, user.contraseña);
+        console.log('Contraseña válida:', validPassword);
+
+        if (!validPassword) {
+            console.log('Contraseña incorrecta');
+            return res.status(401).json({
+                success: false,
+                message: 'Contraseña incorrecta'
+            });
+        }
+
+        // Generar token
+        const token = jwt.sign(
+            { nomina: user.nomina, rol: user.rol },
+            'America_123$',
+            { expiresIn: '8h' }
+        );
+
+        console.log('Login exitoso para:', user.nomina);
+        
+        res.json({
+            success: true,
+            token,
+            user: {
+                nomina: user.nomina,
+                nombre: user.nombre,
+                rol: user.rol
+            }
+        });
+    } catch (err) {
+        console.error('Error en login:', err);
+        res.status(500).json({
+            success: false,
+            message: 'Error del servidor',
+            error: err.message
+        });
     }
-
-    const user = result.rows[0];
-    const isMatch = await bcrypt.compare(contraseña, user.contraseña);
-
-    if (!isMatch) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Contraseña incorrecta" 
-      });
-    }
-
-    // No devolver la contraseña
-    const { contraseña: _, ...userResponse } = user;
-    
-    res.json({ 
-      success: true, 
-      message: "Login exitoso", 
-      user: userResponse 
-    });
-
-  } catch (err) {
-    console.error("Error al hacer login:", err);
-    res.status(500).json({ 
-      success: false, 
-      message: "Error interno del servidor",
-      error: err.message 
-    });
-  }
 });
 
 // 📌 3. Obtener todos los usuarios (solo para admin)
