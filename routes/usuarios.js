@@ -1,69 +1,56 @@
 const express = require("express");
 const router = express.Router();
-const { Pool } = require("pg");
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
-
-// Config DB
-const pool = new Pool({
-  user: "postgres",
-  host: "localhost",
-  database: "incidencias_db",
-  password: "12345",
-  port: 5432,
-});
+const pool = require("../config/database");
 
 // 📌 1. Registrar usuario
 router.post("/register", async (req, res) => {
-  const { nomina, nombre, correo, contraseña, rol } = req.body;
-
   try {
-    // Validar datos requeridos
-    if (!nomina || !nombre || !correo || !contraseña) {
-      return res.status(400).json({ 
-        success: false, 
-        message: "Todos los campos son requeridos: nomina, nombre, correo, contraseña" 
+    const { nomina, nombre, correo, password, rol } = req.body;
+    
+    // Validar datos
+    if (!nomina || !nombre || !correo || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Todos los campos son requeridos"
+      });
+    }
+
+    // Verificar si el usuario ya existe
+    const userCheck = await pool.query(
+      "SELECT * FROM usuarios WHERE nomina = $1 OR correo = $2",
+      [nomina, correo]
+    );
+
+    if (userCheck.rows.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Usuario o correo ya existe"
       });
     }
 
     // Encriptar contraseña
-    const hashedPassword = await bcrypt.hash(contraseña, 10);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-    const query = `
-      INSERT INTO usuarios (nomina, nombre, correo, contraseña, rol)
-      VALUES ($1, $2, $3, $4, $5) RETURNING nomina, nombre, correo, rol, creado_en`;
-    
-    const values = [nomina, nombre, correo, hashedPassword, rol || 'usuario'];
+    // Insertar usuario
+    const result = await pool.query(
+      `INSERT INTO usuarios (nomina, nombre, correo, contraseña, rol)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING nomina, nombre, correo, rol`,
+      [nomina, nombre, correo, hashedPassword, rol || 'usuario']
+    );
 
-    const result = await pool.query(query, values);
-    res.json({ 
-      success: true, 
-      message: "Usuario registrado exitosamente",
-      usuario: result.rows[0] 
+    res.json({
+      success: true,
+      message: "Usuario creado exitosamente",
+      user: result.rows[0]
     });
 
-  } catch (err) {
-    console.error("Error al registrar usuario:", err);
-    
-    // Manejar errores específicos
-    if (err.code === '23505') { // Duplicate key error
-      if (err.constraint === 'usuarios_pkey') {
-        return res.status(400).json({ 
-          success: false, 
-          message: "La nómina ya está registrada" 
-        });
-      } else if (err.constraint === 'usuarios_correo_key') {
-        return res.status(400).json({ 
-          success: false, 
-          message: "El correo ya está registrado" 
-        });
-      }
-    }
-    
-    res.status(500).json({ 
-      success: false, 
-      message: "Error interno del servidor",
-      error: err.message 
+  } catch (error) {
+    console.error("Error en registro:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error al crear usuario"
     });
   }
 });
